@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Big Ugly Orange Face",
-  "description": "Frost likely matches for subjects you choose.",
-  "version": "0.1.0",
+  "description": "Frost over images of people or things you’re sick of seeing—like that Big Ugly Orange Face.",
+  "version": "0.1.1",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

@@ -24,12 +24,12 @@ Repository: [github.com/superlowburn/BigUglyOrangeFaceBlock](https://github.com/
 
 Chrome cannot load the ZIP directly. Download and extract it first.
 
-1. Download [big-ugly-orange-face-0.1.0.zip](big-ugly-orange-face-0.1.0.zip).
+1. Download [big-ugly-orange-face-0.1.1.zip](big-ugly-orange-face-0.1.1.zip).
 2. Double-click the ZIP to extract it.
 3. Open `chrome://extensions` in Chrome.
 4. Turn on **Developer mode**.
 5. Click **Load unpacked**.
-6. Select the extracted `big-ugly-orange-face-0.1.0` folder. It should contain `manifest.json` at its top level.
+6. Select the extracted `big-ugly-orange-face-0.1.1` folder. It should contain `manifest.json` at its top level.
 
 ## Install from source
 

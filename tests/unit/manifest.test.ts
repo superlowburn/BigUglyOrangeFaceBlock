@@ -6,7 +6,10 @@ describe("extension manifest", () => {
 
   it("uses the Big Ugly Orange Face identity", () => {
     expect(manifest.name).toBe("Big Ugly Orange Face");
-    expect(manifest.description).toBe("Frost likely matches for subjects you choose.");
+    expect(manifest.description).toBe(
+      "Frost over images of people or things you’re sick of seeing—like that Big Ugly Orange Face.",
+    );
+    expect(manifest.version).toBe("0.1.1");
   });
 
   it("loads the content script at document_start in every frame", () => {
