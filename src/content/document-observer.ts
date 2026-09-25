@@ -27,6 +27,10 @@ const relevantAttributes = [
   "title",
   "aria-label",
 ] as const;
+const contextContainerSelector =
+  "figure, article, shreddit-post, [data-testid*='post'], a[href]";
+const contextMediaSelector =
+  "img, video, iframe, input[type='image'], [style*='background']";
 const openShadowEvent = "buof-open-shadow";
 
 export class DocumentObserver {
@@ -145,6 +149,8 @@ export class DocumentObserver {
 
   private processMutation(record: MutationRecord): void {
     if (record.type === "characterData") {
+      const host = record.target.parentElement;
+      if (host && !isExtensionOwned(host)) this.enqueueContextMedia(host);
       this.layoutDirty = true;
       if (this.frame === null) this.frame = this.requestFrame(() => this.flush());
       return;
@@ -164,6 +170,10 @@ export class DocumentObserver {
     }
 
     let affectsLayout = false;
+    if (record.addedNodes.length > 0 && record.target instanceof Element &&
+      !isExtensionOwned(record.target)) {
+      this.enqueueContextMedia(record.target);
+    }
     for (const node of record.addedNodes) {
       if (!(node instanceof Element)) {
         affectsLayout = true;
@@ -215,6 +225,17 @@ export class DocumentObserver {
       if (!shadow) continue;
       this.observeRoot(shadow);
       this.scanTree(shadow, attributeChange);
+    }
+  }
+
+  // Subject matching reads captions/headlines around media. When that context
+  // text arrives after the media (lazy captions, SPA hydration), re-queue the
+  // media inside the nearest context container so it is re-evaluated.
+  private enqueueContextMedia(node: Element): void {
+    const container = node.closest(contextContainerSelector);
+    if (!container) return;
+    for (const media of container.querySelectorAll(contextMediaSelector)) {
+      if (media instanceof HTMLElement && !isExtensionOwned(media)) this.enqueue(media);
     }
   }
 
