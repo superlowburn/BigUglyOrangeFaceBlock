@@ -266,6 +266,23 @@ describe("bootstrapContentScript", () => {
     });
   });
 
+  it("restarts frosting when the page is restored from the back/forward cache", async () => {
+    let pageHide!: () => void;
+    let pageRestore: (() => void) | undefined;
+    const deps = bootstrapDependencies({
+      addPageHideListener: vi.fn((listener: () => void) => { pageHide = listener; }),
+      addPageRestoreListener: vi.fn((listener: () => void) => { pageRestore = listener; }),
+    });
+    await bootstrapContentScript(deps);
+    expect(deps.controller.start).toHaveBeenCalledTimes(1);
+
+    pageHide();
+    expect(deps.controller.stop).toHaveBeenCalledWith({ restoreMedia: false });
+    expect(pageRestore).toBeDefined();
+    pageRestore!();
+    await vi.waitFor(() => expect(deps.controller.start).toHaveBeenCalledTimes(2));
+  });
+
   it("applies storage changes that arrive after startup", async () => {
     let listener!: (config: { enabled: boolean; keywords: string[] }) => void;
     const deps = bootstrapDependencies({

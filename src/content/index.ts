@@ -26,6 +26,8 @@ export interface ContentBootstrapDependencies {
   getBlockedSubjects: () => Promise<BlockedSubjectsConfig>;
   watchBlockedSubjects: (listener: (config: BlockedSubjectsConfig) => void) => () => void;
   addPageHideListener: (listener: () => void) => void;
+  /** Fires when a page is restored from the back/forward cache. */
+  addPageRestoreListener?: (listener: () => void) => void;
 }
 
 export async function bootstrapContentScript(
@@ -35,6 +37,7 @@ export async function bootstrapContentScript(
   if (!page || !isEligibleDocument(page, dependencies)) return;
   if (dependencies.isChildFrame && isSupportedProviderDocument(page)) return;
 
+  const bootDependencies = dependencies;
   const controller = dependencies.createController();
   let stopWatching: (() => void) | null = null;
   let currentBlockedSubjects: BlockedSubjectsConfig | null = null;
@@ -45,6 +48,11 @@ export async function bootstrapContentScript(
     disposed = true;
     stopWatching?.();
     controller.stop({ restoreMedia: false });
+    // pagehide also fires when the page enters the back/forward cache. The
+    // frosting was just torn down, so start a fresh instance if it is restored.
+    bootDependencies.addPageRestoreListener?.(() => {
+      void bootstrapContentScript(bootDependencies);
+    });
   });
 
   stopWatching = dependencies.watchBlockedSubjects((config) => {
@@ -91,6 +99,14 @@ function productionDependencies(): ContentBootstrapDependencies {
     watchBlockedSubjects: (listener) => blockedSubjects.watch(listener),
     addPageHideListener: (listener) => {
       window.addEventListener("pagehide", listener, { once: true });
+    },
+    addPageRestoreListener: (listener) => {
+      const onPageShow = (event: PageTransitionEvent): void => {
+        if (!event.persisted) return;
+        window.removeEventListener("pageshow", onPageShow);
+        listener();
+      };
+      window.addEventListener("pageshow", onPageShow);
     },
   };
 }
