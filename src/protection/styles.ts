@@ -42,15 +42,14 @@ export const protectionStyles = `
 
 .buof-show-cue {
   position: absolute;
-  left: 50%;
-  bottom: 12px;
-  padding: 5px 9px;
+  right: var(--buof-control-right);
+  top: var(--buof-control-top);
+  padding: 9px 12px;
   color: #fff;
   border-radius: 999px;
   background: rgba(31, 33, 35, 0.82);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-  opacity: 0;
-  transform: translateX(-50%);
+  opacity: .94;
   transition: opacity 120ms ease;
   pointer-events: none;
   font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -62,8 +61,7 @@ export const protectionStyles = `
 }
 
 .buof-compact .buof-show-cue {
-  bottom: 6px;
-  padding: 4px 7px;
+  padding: 6px 8px;
   font-size: 11px;
 }
 
@@ -84,13 +82,15 @@ export const protectionStyles = `
 .buof-info-button {
   appearance: none;
   display: grid;
-  width: var(--buof-info-size, 28px);
+  width: auto;
   height: var(--buof-info-size, 28px);
-  padding: 0;
+  padding: 0 10px;
+  grid-auto-flow: column;
+  gap: 7px;
   place-items: center;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.52);
-  border-radius: 50%;
+  border-radius: 99px;
   background: rgba(31, 33, 35, 0.78);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
   font: 700 17px/1 Georgia, serif;
@@ -98,6 +98,14 @@ export const protectionStyles = `
   backdrop-filter: blur(8px);
   cursor: pointer;
 }
+
+.buof-info-button::after {
+  content: "Why hidden?";
+  font: 600 12px/1 system-ui, sans-serif;
+}
+
+.buof-info-button[aria-expanded=true]::after { content: "Close"; }
+.buof-reason { padding: 10px 10px 0; font-size: 12px; }
 
 .buof-info-button:hover {
   background: rgba(31, 33, 35, 0.92);
@@ -169,7 +177,7 @@ export const protectionStyles = `
   display: grid;
   width: var(--buof-control-size, 44px);
   height: var(--buof-control-size, 44px);
-  padding: 10px;
+  padding: 0;
   place-items: center;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.26);
@@ -177,39 +185,16 @@ export const protectionStyles = `
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.17);
   backdrop-filter: blur(8px);
   cursor: pointer;
-  font: inherit;
-}
-
-.buof-reprotect {
-  border-radius: 50%;
+  font: 600 12px/1 system-ui, sans-serif;
+  border-radius: 99px;
 }
 
 .buof-reprotect:hover {
   background: rgba(31, 33, 35, 0.90);
 }
 
-.buof-reprotect svg {
-  display: block;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.buof-reprotect svg {
-  width: 28px;
-  height: 28px;
-}
-
 .buof-compact .buof-reprotect {
-  padding: 5px;
-}
-
-.buof-compact .buof-reprotect svg {
-  width: 22px;
-  height: 22px;
+  font-size: 10px;
 }
 
 .buof-compact .buof-info-control {

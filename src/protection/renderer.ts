@@ -11,6 +11,7 @@ export interface ProtectionHandle {
 }
 
 export interface ProtectionOptions {
+  reason?: string;
   description: string;
   onReveal: () => void;
   onToggleDescriptions: () => void;
@@ -27,6 +28,7 @@ export interface RendererEnvironment {
 }
 
 interface ProtectionRecord {
+  reason: string;
   candidate: MediaCandidate;
   description: string;
   host: HTMLElement;
@@ -93,6 +95,7 @@ export class ProtectionRenderer {
     record = {
       candidate,
       description: options.description,
+      reason: options.reason ?? "",
       host,
       layer,
       onReveal: options.onReveal,
@@ -173,7 +176,8 @@ export class ProtectionRenderer {
       record.layer.querySelector(".buof-reveal-surface");
     record.revealed = true;
     record.layer.className = "buof-layer buof-revealed";
-    const reprotect = this.createIconButton("buof-reprotect", "Frost again", "undo");
+    const reprotect = this.createButton("Hide", "buof-reprotect", "Frost again");
+    reprotect.title = "Hide again";
     reprotect.addEventListener("click", (event) => this.activate(record, event, "reprotect"));
     record.layer.replaceChildren(reprotect);
     if (keepFocus) reprotect.focus();
@@ -258,6 +262,12 @@ export class ProtectionRenderer {
       this.updateDescriptionState(record);
       info.focus();
     });
+    if (record.reason) {
+      const reason = this.document.createElement("strong");
+      reason.className = "buof-reason";
+      reason.textContent = record.reason;
+      panel.append(reason);
+    }
     panel.append(fullCopy, always);
     infoControl.append(info, previewCopy, panel);
     children.push(infoControl);
@@ -273,20 +283,6 @@ export class ProtectionRenderer {
     button.textContent = text;
     button.setAttribute("aria-label", label);
     button.addEventListener("mousedown", (event) => event.preventDefault());
-    return button;
-  }
-
-  private createIconButton(
-    className: string,
-    label: string,
-    icon: "undo",
-  ): HTMLButtonElement {
-    const button = this.createButton("", className, label);
-    const svg = this.document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = '<path d="M7 7H3V3M3.5 7A8 8 0 1 1 5 16"/>';
-    button.append(svg);
     return button;
   }
 
@@ -327,6 +323,7 @@ export class ProtectionRenderer {
     const infoControl = record.layer.querySelector<HTMLElement>(".buof-info-control");
     if (infoControl) infoControl.hidden = !showInfo;
     if (record.revealed) {
+      record.layer.classList.toggle("buof-compact", compact);
       const width = Math.min(controlSize, box.width);
       const height = Math.min(controlSize, box.height);
       const visibleRight = Math.min(box.right, this.window.innerWidth);

@@ -7,6 +7,48 @@ import {
 } from "../../src/shared/blocked-subjects";
 
 describe("blocked subjects", () => {
+  it("starts on without overriding an explicit opt-out", () => {
+    expect(parseBlockedSubjects(undefined).enabled).toBe(true);
+    expect(parseBlockedSubjects({ enabled: false }).enabled).toBe(false);
+  });
+
+  it("does not spread a headline across article photos", () => {
+    document.body.innerHTML = `<article><h1>Trump speaks</h1>
+      <figure><img><figcaption>Trump at the podium</figcaption></figure>
+      <figure><img alt="A lake"><figcaption>A quiet afternoon</figcaption></figure></article>`;
+    expect([...document.images].map(image => matchesBlockedSubject(image, defaultTrumpKeywords)))
+      .toEqual([true, false]);
+  });
+
+  it("does not override a description with a surname in a story slug or agency filename", () => {
+    document.body.innerHTML = `<a href="/politics/trump-golf"><img alt="Golfers play near trees" src="usa-trump-golf.jpg"></a>`;
+    expect(matchesBlockedSubject(document.images[0]!, defaultTrumpKeywords)).toBe(false);
+  });
+
+  it("does not spread a shared story link across gallery slides", () => {
+    document.body.innerHTML = `<a href="/donald-trump"><img alt="Donald Trump"><img><img></a>`;
+    expect([...document.images].map(image => matchesBlockedSubject(image, defaultTrumpKeywords)))
+      .toEqual([true, false, false]);
+  });
+
+  it.each([
+    "23236793 - Pelosi Trump Legacy vrt.00_00_41_24.Still001.jpg",
+    "Nancy Pelosi speaks at a press conference. The articles of impeachment charge President Trump with abuse of power.",
+  ])("ignores story context in a photo description: %s", alt => {
+    const image = document.createElement("img");
+    image.alt = alt;
+    image.src = "23236793-pelosi-trump-legacy.jpg";
+    expect(matchesBlockedSubject(image, defaultTrumpKeywords)).toBe(false);
+  });
+
+  it.each(["Melania Trump", "Donald Trump Jr.", "Eric Trump", "Trump Tower", "Trump's tariffs", "trump-administration.jpg"])("ignores ambiguous metadata: %s", alt => {
+    const image = document.createElement("img");
+    image.alt = alt;
+    expect(matchesBlockedSubject(image, defaultTrumpKeywords)).toBe(false);
+    image.alt += " with Donald Trump";
+    expect(matchesBlockedSubject(image, defaultTrumpKeywords)).toBe(true);
+  });
+
   it.each([
     "Donald Trump speaks at a podium",
     "President Trump addresses reporters",

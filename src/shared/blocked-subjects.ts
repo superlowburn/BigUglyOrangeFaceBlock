@@ -33,7 +33,7 @@ export const defaultTrumpKeywords = [
 
 export function parseBlockedSubjects(value: unknown): BlockedSubjectsConfig {
   if (!value || typeof value !== "object") {
-    return { enabled: false, keywords: [...defaultTrumpKeywords] };
+    return { enabled: value === undefined, keywords: [...defaultTrumpKeywords] };
   }
   const candidate = value as { enabled?: unknown; keywords?: unknown };
   const keywords = Array.isArray(candidate.keywords)
@@ -49,7 +49,7 @@ export function matchesBlockedSubject(
   element: HTMLElement,
   keywords: readonly string[],
 ): boolean {
-  return textMatchesBlockedSubject(subjectContext(element), keywords);
+  return Boolean(matchReason(element, keywords));
 }
 
 export function candidateMatchesBlockedSubject(
@@ -101,25 +101,44 @@ export function uniqueKeywords(keywords: readonly string[]): string[] {
   });
 }
 
-function subjectContext(element: HTMLElement): string {
-  const values = ["alt", "aria-label", "title", "src", "data-src", "poster"]
-    .map((name) => element.getAttribute(name) ?? "");
+export function matchReason(element: HTMLElement, keywords: readonly string[]): string | undefined {
+  const specificKeywords = keywords.filter(keyword => keyword.toLowerCase() !== "trump");
+  const matches = (text: string | null) => {
+    if (!text) return false;
+    const filename = /\.(?:jpe?g|png|webp|gif|avif)$/iu.test(text);
+    if (filename && !/^(?:[\d\s_-]+)?trump\b/iu.test(text)) {
+      return textMatchesBlockedSubject(text, specificKeywords);
+    }
+    const lead = text.split(/(?<=[a-z]{3})[.!?]\s+/u, 1)[0] ?? text;
+    return textMatchesBlockedSubject(lead, keywords);
+  };
+  const descriptions = ["alt", "aria-label", "title"].map(name => element.getAttribute(name));
+  if (descriptions.some(matches)) return "Matched the media description.";
+  const caption = element.closest("figure")?.querySelector(":scope > figcaption");
+  if (matches(caption?.textContent ?? null)) return "Matched the caption.";
+  const described = descriptions.some(value => value?.trim()) || caption?.textContent?.trim();
+  const urlKeywords = described ? specificKeywords : keywords;
+  const matchesUrl = (value: string | null) => {
+    if (!value || value.startsWith("data:")) return false;
+    const filename = value.split(/[?#]/u)[0]?.split("/").pop() ?? "";
+    return textMatchesBlockedSubject(filename, urlKeywords);
+  };
+  if (["src", "data-src", "poster"].some(name => matchesUrl(element.getAttribute(name)))) {
+    return "Matched the media filename.";
+  }
+  if (caption?.textContent?.trim()) return;
   const link = element.closest("a[href]");
-  if (link) values.push(
-    link.getAttribute("href") ?? "",
-    link.getAttribute("aria-label") ?? "",
-    link.getAttribute("title") ?? "",
-  );
-  const localContainer = element.closest("figure, shreddit-post, [data-testid*='post']");
-  if (localContainer) values.push(...Array.from(localContainer.querySelectorAll(
-    "h1, h2, h3, h4, figcaption, [slot='title'], [slot='post-title']",
-  )).map((node) => node.textContent ?? ""));
-  const article = element.closest("article");
-  const articleHeading = article?.querySelector("h1") ?? article?.querySelector(
-    "h2, h3, h4, [slot='title'], [slot='post-title']",
-  );
-  if (articleHeading) values.push(articleHeading.textContent ?? "");
-  return values.join(" ").replace(/\s+/gu, " ");
+  if (link && link.querySelectorAll("img, video, iframe").length <= 1 &&
+    (matchesUrl(link.getAttribute("href")) || (!described && ["aria-label", "title"].some(name => matches(link.getAttribute(name)))))) {
+    return "Matched the linked story.";
+  }
+  const card = element.closest("article, shreddit-post, [data-testid*='post']");
+  if (!card || element.closest("aside, nav, footer")) return;
+  if (card.matches("article") && card.querySelector("h1, p")) return;
+  const media = card.querySelectorAll("img, video, iframe");
+  if (media.length !== 1 || media[0] !== element) return;
+  const heading = card.querySelector("h1, h2, h3, h4, [slot='title'], [slot='post-title']");
+  if (matches(heading?.textContent ?? null)) return "Matched the post title.";
 }
 
 function isSubjectCandidate(candidate: MediaCandidate): boolean {
@@ -135,5 +154,9 @@ function subjectPattern(keyword: string): RegExp {
 }
 
 function textMatchesBlockedSubject(text: string, keywords: readonly string[]): boolean {
-  return keywords.some((keyword) => subjectPattern(keyword).test(text));
+  const normalized = text.replace(/[-_\s]+/gu, " ");
+  const personal = normalized.replace(/\b(?:(?:melania|ivanka|eric|barron|tiffany) trump|(?:donald (?:j\.? )?)?trump (?:jr\b|junior\b)|trump(?:['’]s)? (?:tower|administration|tariffs?|organization|hotel|country|feud)\b)/giu, " ");
+  return keywords.some(keyword => defaultTrumpKeywords.some(term => term.toLowerCase() === keyword.toLowerCase())
+    ? subjectPattern(keyword).test(personal)
+    : subjectPattern(keyword).test(text));
 }

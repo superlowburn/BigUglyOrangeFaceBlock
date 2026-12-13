@@ -44,10 +44,10 @@ In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load 
 
 ## Use
 
-1. Open the extension's Settings page.
-2. Turn on **Donald Trump** under **Subjects to frost**. It is off until you enable it.
-3. Edit the matching words if needed.
-4. Click a frosted item to reveal it; use **Frost again** to cover it again.
+1. Protection starts on unless you previously turned it off. Edit matching words in Settings.
+2. Click **Show** to reveal one item or **Hide** to frost it again. On large items, **Why hidden?** explains the match without revealing it.
+3. Open the toolbar popup to pause globally for 15 minutes, resume early, or disable protection for the current hostname.
+4. The popup counts items currently hidden on this page and first hides since Monday (local time). Revealing, re-frosting or pausing does not count the same element twice. Reloading creates new items.
 
 ## Development
 

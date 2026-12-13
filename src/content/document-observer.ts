@@ -144,6 +144,18 @@ export class DocumentObserver {
   };
 
   private processMutation(record: MutationRecord): void {
+    if (record.type !== "attributes") {
+      const target = record.target instanceof Element ? record.target : record.target.parentElement;
+      const context = "figcaption, h1, h2, h3, h4, [slot='title'], [slot='post-title']";
+      const changed = target?.closest(context) || [...record.addedNodes, ...record.removedNodes].some(node =>
+        node instanceof Element && (node.matches(context) || node.querySelector(context)));
+      const container = changed && target?.closest("figure, article, shreddit-post, [data-testid*='post']");
+      if (container) {
+        for (const media of container.querySelectorAll("img, video, iframe, [style*='background-image']")) {
+          this.enqueue(media);
+        }
+      }
+    }
     if (record.type === "characterData") {
       this.layoutDirty = true;
       if (this.frame === null) this.frame = this.requestFrame(() => this.flush());

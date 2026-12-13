@@ -13,6 +13,7 @@ import type {
 } from "../shared/media-types";
 import {
   candidateMatchesBlockedSubject,
+  matchReason,
   parseBlockedSubjects,
   type BlockedSubjectsConfig,
 } from "../shared/blocked-subjects";
@@ -55,6 +56,7 @@ interface ProviderFramePort {
 }
 
 export interface ContentControllerDependencies {
+  onHidden?: () => void;
   document?: Document;
   observer?: DocumentObserverPort;
   renderer?: RendererPort;
@@ -74,6 +76,17 @@ interface ProtectionRecord {
 }
 
 export class ContentController {
+  private readonly counted = new WeakSet<Element>();
+  private readonly onHidden: (() => void) | undefined;
+
+  get hiddenCount(): number {
+    let count = 0;
+    for (const record of this.records) {
+      if (record.candidate.element.isConnected && !record.handle.isRevealed()) count++;
+    }
+    return count;
+  }
+
   private readonly document: Document;
   private readonly observer: DocumentObserverPort;
   private readonly renderer: RendererPort;
@@ -93,6 +106,7 @@ export class ContentController {
   private observing = false;
 
   constructor(dependencies: ContentControllerDependencies = {}) {
+    this.onHidden = dependencies.onHidden;
     this.document = dependencies.document ?? document;
     this.observer = dependencies.observer ?? new DocumentObserver({ document: this.document });
     this.renderer = dependencies.renderer ??
@@ -169,6 +183,10 @@ export class ContentController {
         }
 
         if (!this.observer.hadRelevantAttributeChange?.(element)) {
+          if (existing.candidate.kind !== "video-iframe" && !candidateMatchesBlockedSubject(existing.candidate, this.blockedSubjects)) {
+            this.detachRecord(existing, true);
+            return;
+          }
           existing.handle.update();
           return;
         }
@@ -232,6 +250,7 @@ export class ContentController {
     candidate: MediaCandidate,
   ): void {
     if (isVisualCandidate(candidate) && this.hasOverlappingVideoRecord(candidate)) return;
+    const reason = matchReason(candidate.element, this.blockedSubjects.keywords) ?? "Matched the background image URL.";
     if (isVideoCandidate(candidate)) this.removeOverlappingVisualRecords(candidate);
 
     let prepared = false;
@@ -241,6 +260,7 @@ export class ContentController {
       let record!: ProtectionRecord;
       const handle = this.renderer.protect(candidate, {
         description: this.describe(candidate),
+        reason,
         onReveal: () => {
           void this.releaseRecord(record).catch(() => {
             record.handle.reprotect();
@@ -258,6 +278,10 @@ export class ContentController {
       this.byElement.set(candidate.element, record);
       this.records.add(record);
       this.observer.trackLayout?.(candidate.element);
+      if (!this.counted.has(candidate.element)) {
+        this.counted.add(candidate.element);
+        this.onHidden?.();
+      }
     } catch (error) {
       if (prepared) this.restoreMedia(candidate);
       throw error;

@@ -4,6 +4,7 @@ import {
   type BlockedSubjectsConfig,
 } from "../shared/blocked-subjects";
 import { DescriptionPreferencesStore } from "../shared/description-preferences";
+import { pauseKey, siteKey } from "../shared/protection-state";
 import type { ProtectionContext } from "../shared/media-types";
 
 interface ContentControllerPort {
@@ -69,7 +70,38 @@ export async function bootstrapContentScript(
 
 function productionDependencies(): ContentBootstrapDependencies {
   const descriptions = new DescriptionPreferencesStore(chrome.storage.local);
-  const blockedSubjects = new BlockedSubjectsStore(chrome.storage.local, chrome.storage.onChanged);
+  const blockedSubjects = new BlockedSubjectsStore(chrome.storage.local);
+  const ancestors = location.ancestorOrigins;
+  const topOrigin = ancestors[ancestors.length - 1];
+  const host = topOrigin && topOrigin !== "null" ? new URL(topOrigin).hostname : location.hostname;
+  const disabledKey = siteKey(host);
+  let resumeTimer: number | undefined;
+  let generation = 0;
+  let listener: ((config: BlockedSubjectsConfig) => void) | undefined;
+  const read = async () => {
+    const revision = ++generation;
+    const [config, state] = await Promise.all([
+      blockedSubjects.get(), chrome.storage.local.get([pauseKey, disabledKey]),
+    ]);
+    const remaining = Number(state[pauseKey]) - Date.now();
+    if (revision === generation) {
+      window.clearTimeout(resumeTimer);
+      if (remaining > 0) resumeTimer = window.setTimeout(refresh, remaining);
+    }
+    return { ...config, enabled: config.enabled && !(remaining > 0) && !state[disabledKey] };
+  };
+  function refresh(): void {
+    const result = read();
+    const revision = generation;
+    void result.then(config => { if (revision === generation) listener?.(config); });
+  }
+  const controller = new ContentController({
+    onHidden: () => { void chrome.runtime.sendMessage({ type: "media:hidden" }).catch(() => undefined); },
+    setDescriptionsVisible: (origin, visible) => descriptions.set(origin, visible),
+  });
+  const report = (message: unknown, _sender: chrome.runtime.MessageSender, respond: (value: unknown) => void) => {
+    if (message === "page:status") respond({ host, count: controller.hiddenCount });
+  };
   return {
     href: window.location.href,
     isChildFrame: window !== window.top,
@@ -83,14 +115,27 @@ function productionDependencies(): ContentBootstrapDependencies {
         return null;
       }
     },
-    createController: () => new ContentController({
-      setDescriptionsVisible: (origin, visible) => descriptions.set(origin, visible),
-    }),
+    createController: () => controller,
     getDescriptionsVisible: (origin) => descriptions.get(origin),
-    getBlockedSubjects: () => blockedSubjects.get(),
-    watchBlockedSubjects: (listener) => blockedSubjects.watch(listener),
+    getBlockedSubjects: read,
+    watchBlockedSubjects: (update) => {
+      listener = update;
+      const changed = (changes: Record<string, unknown>, area: string) => {
+        if (area === "local" && ["blocked-subjects", pauseKey, disabledKey].some(key => key in changes)) refresh();
+      };
+      chrome.runtime.onMessage.addListener(report);
+      chrome.storage.onChanged.addListener(changed);
+      window.addEventListener("pageshow", refresh);
+      return () => {
+        generation++;
+        window.clearTimeout(resumeTimer);
+        chrome.runtime.onMessage.removeListener(report);
+        chrome.storage.onChanged.removeListener(changed);
+        window.removeEventListener("pageshow", refresh);
+      };
+    },
     addPageHideListener: (listener) => {
-      window.addEventListener("pagehide", listener, { once: true });
+      window.addEventListener("pagehide", event => { if (!event.persisted) listener(); });
     },
   };
 }

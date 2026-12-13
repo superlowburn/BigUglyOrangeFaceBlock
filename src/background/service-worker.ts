@@ -1,5 +1,6 @@
 import type { ExtensionMessage } from "../shared/media-types";
 import { ProviderRequestGate } from "./provider-request-gate";
+import { weekKey, weekStart, weeklyCount } from "../shared/protection-state";
 
 type Tab = { id?: number | undefined; url?: string | undefined };
 
@@ -135,7 +136,18 @@ function providerGate(
   return deps.providerGate ?? productionProviderGate;
 }
 
+let countWrites = Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "media:hidden" && sender.tab) {
+    const start = weekStart();
+    countWrites = countWrites.then(async () => {
+      const stored = await chrome.storage.local.get(weekKey);
+      const count = weeklyCount(stored[weekKey], start) + 1;
+      await chrome.storage.local.set({ [weekKey]: { start, count } });
+    }).catch(() => undefined);
+    void countWrites.then(() => sendResponse(true));
+    return true;
+  }
   void handleExtensionMessage(message, sender, {
     openOptionsPage: () => chrome.runtime.openOptionsPage(),
   }).then(sendResponse);

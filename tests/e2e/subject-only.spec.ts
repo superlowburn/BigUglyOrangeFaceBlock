@@ -75,6 +75,49 @@ test("frosts only the matching subject and supports reveal and re-frost", async 
   }
 });
 
+test("counts once and applies popup controls to the current site", async ({}, testInfo) => {
+  const { context, worker, page } = await launchExtension();
+  try {
+    await page.goto(`${fixtureOrigin}/blocked-subjects.html`);
+    const frost = page.locator(".buof-frost");
+    await expect(frost).toHaveCount(1);
+    await page.getByRole("button", { name: "Show description" }).click();
+    await expect(page.locator(".buof-reason")).toHaveText("Matched the caption.");
+    await testInfo.attach("description", { body: await page.screenshot(), contentType: "image/png" });
+    await page.locator(".buof-reveal-surface").click();
+    await testInfo.attach("revealed", { body: await page.screenshot(), contentType: "image/png" });
+    await page.getByRole("button", { name: "Frost again" }).click();
+    const opened = context.waitForEvent("page");
+    await worker.evaluate(() => chrome.tabs.create({ active: false, url: chrome.runtime.getURL("popup/popup.html") }).then(() => true));
+    const popup = await opened;
+    await popup.setViewportSize({ width: 340, height: 410 });
+    await expect(popup.getByText("1 hidden on this page")).toBeVisible();
+    await expect(popup.getByText("1 this week")).toBeVisible();
+    await testInfo.attach("popup", { body: await popup.screenshot(), contentType: "image/png" });
+    await popup.getByText("Pause for 15 minutes").click();
+    await expect(frost).toHaveCount(0);
+    await expect.poll(() => worker.evaluate(async () => Number((await chrome.storage.local.get("paused-until"))["paused-until"]) - Date.now())).toBeGreaterThan(890_000);
+    await popup.getByText("Resume protection").click();
+    await expect(frost).toHaveCount(1);
+    await popup.getByText("Disable on 127.0.0.1").click();
+    await expect(frost).toHaveCount(0);
+    await popup.getByText("Enable on 127.0.0.1").click();
+    await expect(frost).toHaveCount(1);
+    await worker.evaluate(() => chrome.storage.local.set({ "paused-until": Date.now() + 500 }));
+    await expect(frost).toHaveCount(0);
+    await expect(frost).toHaveCount(1);
+    await popup.reload();
+    await expect(popup.getByText("1 this week")).toBeVisible();
+    const caption = page.locator("figcaption").first();
+    await caption.evaluate(element => { element.textContent = "Another speaker"; });
+    await expect(frost).toHaveCount(0);
+    await caption.evaluate(element => { element.textContent = "Donald Trump speaking"; });
+    await expect(frost).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});
+
 test("applies subject setting changes live", async () => {
   const extension = await launchExtension();
   try {

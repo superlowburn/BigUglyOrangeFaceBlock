@@ -10,7 +10,7 @@ The extension reads media elements and nearby page information such as descripti
 
 ## Information stored on your device
 
-Chrome local storage saves whether subject frosting is enabled, the matching words you configure, and whether descriptions are shown by default on a website. These settings remain in your Chrome profile until you change them, clear the extension's data, or uninstall it.
+Chrome local storage saves your protection setting, matching words, pause expiry, site exceptions and per-site description preferences. It also keeps a weekly total and week start, not a history of individual matches. The current page count is calculated in memory. Settings remain in your Chrome profile until you change them, clear the extension's data, or uninstall it.
 
 ## Data collection and sharing
 
