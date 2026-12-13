@@ -9,7 +9,7 @@ describe("extension manifest", () => {
     expect(manifest.description).toBe(
       "Frost over images of people or things you’re sick of seeing—like that Big Ugly Orange Face.",
     );
-    expect(manifest.version).toBe("0.1.1");
+    expect(manifest.version).toBe("0.1.2");
   });
 
   it("loads the content script at document_start in every frame", () => {
