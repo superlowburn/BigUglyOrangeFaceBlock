@@ -8,7 +8,7 @@
 
 Big Ugly Orange Face is a Chrome extension that frosts likely pictures of Donald Trump while leaving ordinary images and videos visible. It works locally using descriptions, filenames, captions, links, nearby titles, and video posters. It does not perform face recognition or upload page content.
 
-**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/ekjffgnoilolmfkbiijaeleklimmcoam) · [Demo & landing page](https://automadic.ai/big-ugly-orange-face/) · [Download v0.1.2 ZIP](https://github.com/superlowburn/BigUglyOrangeFaceBlock/releases/tag/v0.1.2)
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/ekjffgnoilolmfkbiijaeleklimmcoam) · [Demo & landing page](https://automadic.ai/big-ugly-orange-face/) · [Download v0.1.2 ZIP](https://github.com/superlowburn/big-ugly-orange-face/releases/tag/v0.1.2)
 
 ## What it does
 
